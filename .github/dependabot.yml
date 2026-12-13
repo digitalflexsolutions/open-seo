@@ -1,6 +1,22 @@
-# Sentry fork: weekly dependency security updates (HRM-00367).
+# Keeps pinned container images current (upstream), plus the Sentry fork's
+# weekly npm and GitHub Actions security updates (HRM-00367).
 version: 2
 updates:
+  - package-ecosystem: docker-compose
+    directory: /deploy/standalone
+    schedule:
+      interval: weekly
+    # Match pnpm's minimumReleaseAge: let a release settle for 8 days first.
+    cooldown:
+      default-days: 8
+  - package-ecosystem: docker
+    directories:
+      - /deploy/standalone
+      - /deploy/docker
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 8
   - package-ecosystem: npm
     directory: /
     schedule:
