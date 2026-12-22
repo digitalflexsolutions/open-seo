@@ -73,6 +73,14 @@ jobs:
           pnpm audit --prod --audit-level high
           pnpm test:ci
           pnpm build
+      - name: Commit the regenerated lockfile
+        if: steps.up.outputs.new != '0' && steps.merge.outputs.conflict == 'false'
+        run: |
+          # pnpm install --no-frozen-lockfile may regenerate pnpm-lock.yaml (always after a
+          # lockfile-only conflict kept the fork lockfile). Commit it so the pull request
+          # passes CI, which installs with --frozen-lockfile.
+          git add pnpm-lock.yaml
+          git diff --cached --quiet || git commit -m "Regenerate lockfile after upstream merge"
       - name: Push branch and open pull request
         if: steps.up.outputs.new != '0' && steps.merge.outputs.conflict == 'false'
         run: |
