@@ -115,7 +115,7 @@ overrides:
   # autumn-js uses query-string 9, which supports the patched ESM decoder.
   "query-string>decode-uri-component": "^0.5.1"
   "fflate@0.4": "~0.4.9"
-  mysql2: "^3.23.1"
+  mysql2: "^3.25.0"
   "nanoid@3": "^3.3.18"
   "toml@4": "^4.2.0"
   # Nov 2026 floors (Sentry fork): IPv4-mapped IPv6 spoofing (MCP SDK > express),
@@ -129,6 +129,8 @@ overrides:
   "cross-spawn@7": "^7.1.1"
   "ws@8": "^8.23.0"
   "mongodb@7": "^7.8.0"
+  # GHSA-p4f5-76q4-ffq7 — Vite critical advisory (>=8.3.7), via @tanstack/react-start>vite
+  "vite@8": "^8.3.8"
 
 # Sentry fork: better-auth 1.6.22 advisories accepted as managed risk
 # (see the fork risk register); moved here from package.json "pnpm" on the
