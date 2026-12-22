@@ -12,6 +12,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
 
 jobs:
   sync:
@@ -42,8 +43,20 @@ jobs:
           if git merge --no-edit upstream/main; then
             echo "conflict=false" >> "$GITHUB_OUTPUT"
           else
-            git merge --abort
-            echo "conflict=true" >> "$GITHUB_OUTPUT"
+            CONFLICTS=$(git diff --name-only --diff-filter=U)
+            if [ "$CONFLICTS" = "pnpm-lock.yaml" ]; then
+              echo "Only pnpm-lock.yaml conflicted; keeping fork lockfile for pnpm install regeneration."
+              git checkout --ours pnpm-lock.yaml
+              git add pnpm-lock.yaml
+              git commit --no-edit
+              echo "conflict=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "conflicts<<EOF" >> "$GITHUB_OUTPUT"
+              echo "$CONFLICTS" >> "$GITHUB_OUTPUT"
+              echo "EOF" >> "$GITHUB_OUTPUT"
+              git merge --abort
+              echo "conflict=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
       - uses: pnpm/action-setup@v4
         if: steps.up.outputs.new != '0' && steps.merge.outputs.conflict == 'false'
@@ -60,6 +73,14 @@ jobs:
           pnpm audit --prod --audit-level high
           pnpm test:ci
           pnpm build
+      - name: Commit the regenerated lockfile
+        if: steps.up.outputs.new != '0' && steps.merge.outputs.conflict == 'false'
+        run: |
+          # pnpm install --no-frozen-lockfile may regenerate pnpm-lock.yaml (always after a
+          # lockfile-only conflict kept the fork lockfile). Commit it so the pull request
+          # passes CI, which installs with --frozen-lockfile.
+          git add pnpm-lock.yaml
+          git diff --cached --quiet || git commit -m "Regenerate lockfile after upstream merge"
       - name: Push branch and open pull request
         if: steps.up.outputs.new != '0' && steps.merge.outputs.conflict == 'false'
         run: |
@@ -71,6 +92,26 @@ jobs:
       - name: Report merge conflict
         if: steps.merge.outputs.conflict == 'true'
         run: |
-          gh issue create --title "Weekly upstream update blocked by merge conflict ($(date -u +%Y-%m-%d))" \
-            --body "${{ steps.up.outputs.new }} upstream commits could not be merged automatically. Manual merge needed."
+          DATE="$(date -u +%Y-%m-%d)"
+          TITLE="Weekly upstream update blocked by merge conflict (${DATE})"
+          BODY="${{ steps.up.outputs.new }} upstream commits could not be merged automatically. Manual merge needed.
+
+          Conflicting files:
+          ```
+          ${{ steps.merge.outputs.conflicts }}
+          ```"
+
+          {
+            echo "## ${TITLE}"
+            echo ""
+            echo "${BODY}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::${TITLE}"
+
+          HAS_ISSUES=$(gh repo view --json hasIssuesEnabled -q .hasIssuesEnabled 2>/dev/null || echo "false")
+          if [ "$HAS_ISSUES" = "true" ]; then
+            gh issue create --title "$TITLE" --body "$BODY"
+          else
+            echo "Repository Issues are disabled; wrote conflict report to GITHUB_STEP_SUMMARY instead of opening an issue."
+          fi
           exit 1
